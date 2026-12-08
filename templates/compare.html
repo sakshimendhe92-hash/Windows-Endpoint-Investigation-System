@@ -1,0 +1,225 @@
+{% extends "base.html" %}
+
+{% block title %}Compare Cases | WEIS{% endblock %}
+
+{% block content %}
+
+<div class="mb-4">
+    <a href="/" class="small text-decoration-none">← Dashboard</a>
+    <div class="eyebrow mt-3">FORENSIC ANALYSIS / COMPARISON</div>
+    <h1 class="page-title">Case Comparison</h1>
+    <p class="text-secondary">
+        Compare two endpoint investigations and identify differences in collected evidence.
+    </p>
+</div>
+
+<div class="panel mb-4">
+    <h2 class="section-title mb-3">Select Investigation Cases</h2>
+
+    <form method="GET" action="{{ url_for('compare_cases') }}">
+        <div class="row g-3 align-items-end">
+
+            <div class="col-md-5">
+                <label class="form-label">Case A</label>
+                <select name="case_a" class="form-select" required>
+                    <option value="">Select First Case</option>
+                    {% for c in cases %}
+                    <option value="{{ c.case_id }}"
+                        {% if case_a_id == c.case_id %}selected{% endif %}>
+                        {{ c.case_id }} - {{ c.hostname }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="col-md-5">
+                <label class="form-label">Case B</label>
+                <select name="case_b" class="form-select" required>
+                    <option value="">Select Second Case</option>
+                    {% for c in cases %}
+                    <option value="{{ c.case_id }}"
+                        {% if case_b_id == c.case_id %}selected{% endif %}>
+                        {{ c.case_id }} - {{ c.hostname }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="col-md-2">
+                <button type="submit" class="btn btn-primary w-100">
+                    Compare
+                </button>
+            </div>
+
+        </div>
+    </form>
+</div>
+
+{% if error %}
+<div class="alert alert-warning">
+    {{ error }}
+</div>
+{% endif %}
+
+{% if comparison %}
+
+<div class="row g-3 mb-4">
+
+    <div class="col-md-6">
+        <div class="metric-card">
+            <div class="metric-label">Case A</div>
+            <div class="metric-value fs-5">
+                {{ comparison.case_a.case_id }}
+            </div>
+            <div class="metric-note">
+                {{ comparison.case_a.system.get('hostname', 'Endpoint A') }}
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-6">
+        <div class="metric-card">
+            <div class="metric-label">Case B</div>
+            <div class="metric-value fs-5">
+                {{ comparison.case_b.case_id }}
+            </div>
+            <div class="metric-note">
+                {{ comparison.case_b.system.get('hostname', 'Endpoint B') }}
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<div class="panel mb-4">
+    <h2 class="section-title mb-3">Comparison Summary</h2>
+
+    <div class="table-responsive">
+        <table class="table table-hover align-middle">
+            <thead>
+                <tr>
+                    <th>Evidence Category</th>
+                    <th>Case A</th>
+                    <th>Case B</th>
+                    <th>Common</th>
+                    <th>Only A</th>
+                    <th>Only B</th>
+                </tr>
+            </thead>
+
+            <tbody>
+                {% for name, data in [
+                    ('Processes', comparison.processes),
+                    ('Network Connections', comparison.network),
+                    ('Windows Events', comparison.events),
+                    ('Analysis Findings', comparison.findings)
+                ] %}
+                <tr>
+                    <td><strong>{{ name }}</strong></td>
+                    <td>{{ data.first_count }}</td>
+                    <td>{{ data.second_count }}</td>
+                    <td>
+                        <span class="badge text-bg-success">
+                            {{ data.common_count }}
+                        </span>
+                    </td>
+                    <td>
+                        <span class="badge text-bg-warning">
+                            {{ data.first_only_count }}
+                        </span>
+                    </td>
+                    <td>
+                        <span class="badge text-bg-info">
+                            {{ data.second_only_count }}
+                        </span>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="panel mb-4">
+    <h2 class="section-title mb-3">System Information Differences</h2>
+
+    <p class="text-secondary small">
+        Fields with different values in the two investigations.
+    </p>
+
+    {% if comparison.system.differences %}
+    <div class="table-responsive">
+        <table class="table table-hover align-middle">
+            <thead>
+                <tr>
+                    <th>Field</th>
+                    <th>Case A Value</th>
+                    <th>Case B Value</th>
+                </tr>
+            </thead>
+
+            <tbody>
+                {% for item in comparison.system.differences %}
+                <tr>
+                    <td><strong>{{ item.field }}</strong></td>
+                    <td><pre class="small mb-0">{{ item.case_a | pretty }}</pre></td>
+                    <td><pre class="small mb-0">{{ item.case_b | pretty }}</pre></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="alert alert-success mb-0">
+        No system information differences found.
+    </div>
+    {% endif %}
+</div>
+
+{% for name, data in [
+    ('Processes', comparison.processes),
+    ('Network Connections', comparison.network),
+    ('Windows Events', comparison.events),
+    ('Analysis Findings', comparison.findings)
+] %}
+
+<div class="panel mb-4">
+
+    <h2 class="section-title mb-3">{{ name }}</h2>
+
+    <h5 class="mt-3">Records Only in Case A</h5>
+
+    {% if data.first_only %}
+    {% for item in data.first_only %}
+    <pre class="bg-light text-dark p-3 rounded small">{{ item | pretty }}</pre>
+    {% endfor %}
+    {% else %}
+    <p class="text-secondary small">No unique records in Case A.</p>
+    {% endif %}
+
+    <hr>
+
+    <h5>Records Only in Case B</h5>
+
+    {% if data.second_only %}
+    {% for item in data.second_only %}
+    <pre class="bg-light text-dark p-3 rounded small">{{ item | pretty }}</pre>
+    {% endfor %}
+    {% else %}
+    <p class="text-secondary small">No unique records in Case B.</p>
+    {% endif %}
+
+</div>
+
+{% endfor %}
+
+<div class="alert alert-warning">
+    <strong>Forensic Caution:</strong>
+    Differences indicate changes in collected records, not proof of malicious activity.
+    Exact record matching is used, so changing fields such as timestamps or process IDs
+    may cause otherwise similar records to appear different.
+</div>
+
+{% endif %}
+
+{% endblock %}

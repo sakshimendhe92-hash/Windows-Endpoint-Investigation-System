@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Timeline | WEIS{% endblock %}
+{% block content %}
+<a href="{{ url_for('case_detail', case_id=case.case_id) }}" class="small text-decoration-none">← Back to case</a>
+<div class="eyebrow mt-3">CHRONOLOGICAL VIEW</div><h1 class="page-title">Event Timeline</h1>
+<p class="text-secondary">Case {{ case.case_id }} · Windows System and Application logs returned by the collector.</p>
+<div class="panel">
+{% for e in events %}
+<div class="timeline-item">
+ <div class="timeline-dot"></div><div class="small text-secondary">{{ e.time_created }} UTC · {{ e.log_name }} · Event ID {{ e.event_id }}</div>
+ <h3 class="timeline-title">{{ e.level or 'Event' }} — {{ e.provider or 'Unknown provider' }}</h3>
+ <p class="mb-0 small">{{ e.message or 'No event message available.' }}</p>
+</div>
+{% else %}<p class="text-secondary mb-0">No Windows event records are available for this case.</p>{% endfor %}
+</div>
+{% endblock %}

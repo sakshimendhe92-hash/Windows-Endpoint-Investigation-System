@@ -1,0 +1,180 @@
+{% extends "base.html" %}
+{% block title %}Case {{ case.case_id }} | WEIS{% endblock %}
+
+{% block content %}
+
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+
+<a href="{{ url_for('verify_integrity', case_id=case.case_id) }}"
+   class="btn btn-outline-success">
+    ✓ Verify Evidence Integrity
+</a>
+
+    <div>
+        <a href="/" class="small text-decoration-none">← Dashboard</a>
+        <div class="eyebrow mt-3">INVESTIGATION CASE</div>
+        <h1 class="page-title">{{ case.case_id }}</h1>
+        <p class="text-secondary">Collected {{ case.collected_at_utc }}</p>
+    </div>
+
+    <div class="d-flex gap-2">
+        <a class="btn btn-outline-light" href="{{ url_for('timeline', case_id=case.case_id) }}">Event timeline</a>
+        <a class="btn btn-primary" href="{{ url_for('report', case_id=case.case_id) }}">Download PDF report</a>
+    </div>
+</div>
+
+<!-- Investigation Metrics -->
+<div class="row g-3 mb-4">
+    <div class="col-md-3">
+        <div class="metric-card">
+            <div class="metric-label">Processes</div>
+            <div class="metric-value">{{ case.analysis.summary.process_count }}</div>
+        </div>
+    </div>
+
+    <div class="col-md-3">
+        <div class="metric-card">
+            <div class="metric-label">Network connections</div>
+            <div class="metric-value">{{ case.analysis.summary.network_connection_count }}</div>
+        </div>
+    </div>
+
+    <div class="col-md-3">
+        <div class="metric-card">
+            <div class="metric-label">Windows events</div>
+            <div class="metric-value">{{ case.analysis.summary.windows_event_count }}</div>
+        </div>
+    </div>
+
+    <div class="col-md-3">
+        <div class="metric-card">
+            <div class="metric-label">Review indicators</div>
+            <div class="metric-value">{{ case.analysis.summary.review_indicator_count }}</div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+
+    <!-- Endpoint Information -->
+    <div class="col-lg-6">
+        <section class="panel h-100">
+            <h2 class="section-title">Endpoint information</h2>
+
+            <dl class="data-list">
+                {% for key, value in case.system.items() %}
+                <div>
+                    <dt>{{ key.replace('_', ' ').title() }}</dt>
+                    <dd>{{ value|pretty }}</dd>
+                </div>
+                {% endfor %}
+            </dl>
+        </section>
+    </div>
+
+    <!-- Explainable Findings -->
+    <div class="col-lg-6">
+        <section class="panel h-100">
+            <h2 class="section-title">Explainable findings</h2>
+
+            {% for f in case.analysis.findings %}
+            <div class="finding">
+                <div class="d-flex justify-content-between">
+                    <b>{{ f.title }}</b>
+
+                    <span class="badge
+                        {{ 'text-bg-danger' if f.severity == 'High' else
+                           'text-bg-warning' if f.severity == 'Medium' else
+                           'text-bg-info' if f.severity == 'Low' else 'text-bg-secondary' }}">
+                        {{ f.severity }}
+                    </span>
+                </div>
+
+                <p class="small mt-2 mb-1">{{ f.details }}</p>
+
+                <p class="small text-secondary mb-0">
+                    Confidence: {{ f.confidence }}<br>
+                    Next step: {{ f.recommendation }}
+                </p>
+            </div>
+            {% else %}
+            <p class="text-secondary">No findings available.</p>
+            {% endfor %}
+        </section>
+    </div>
+
+</div>
+
+<div class="row g-4 mt-1">
+
+    <!-- Evidence Integrity -->
+    <div class="col-12">
+        <section class="panel">
+            <h2 class="section-title">Evidence integrity</h2>
+
+            <p class="mb-1">
+                SHA-256:
+                <code class="hash">{{ case.integrity.sha256 }}</code>
+            </p>
+
+            <p class="mb-0">
+                Verification when loaded:
+
+                <b class="{{ 'text-success' if case.integrity.verified else 'text-danger' }}">
+                    {{ 'PASS' if case.integrity.verified else 'FAIL' }}
+                </b>
+            </p>
+        </section>
+    </div>
+
+    <!-- Windows Events -->
+    <div class="col-12">
+        <section class="panel">
+            <h2 class="section-title">Collected Windows events</h2>
+
+            {% if case.windows_events['error'] %}
+            <p class="text-warning">
+                {{ case.windows_events['error'] }}
+            </p>
+            {% endif %}
+
+            <div class="table-responsive">
+                <table class="table table-sm">
+
+                    <thead>
+                        <tr>
+                            <th>UTC time</th>
+                            <th>Log</th>
+                            <th>Event ID</th>
+                            <th>Level</th>
+                            <th>Provider</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+                        {% for e in case.windows_events['items'][:30] %}
+                        <tr>
+                            <td class="small">{{ e.time_created }}</td>
+                            <td>{{ e.log_name }}</td>
+                            <td>{{ e.event_id }}</td>
+                            <td>{{ e.level }}</td>
+                            <td>{{ e.provider }}</td>
+                        </tr>
+
+                        {% else %}
+                        <tr>
+                            <td colspan="5" class="text-secondary">
+                                No event records returned.
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+
+                </table>
+            </div>
+        </section>
+    </div>
+
+</div>
+
+{% endblock %}

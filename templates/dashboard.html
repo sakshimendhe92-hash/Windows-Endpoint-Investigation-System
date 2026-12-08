@@ -1,0 +1,459 @@
+{% extends "base.html" %}
+{% block title %}Dashboard | WEIS{% endblock %}
+
+{% block content %}
+
+<!-- Dashboard Header -->
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+        <div class="eyebrow">SECURITY OPERATIONS / OVERVIEW</div>
+        <h1 class="page-title">Endpoint Investigation</h1>
+        <p class="text-secondary mb-0">
+            Monitor endpoints, preserve evidence integrity and review investigation findings.
+        </p>
+    </div>
+
+    <div class="d-flex flex-wrap gap-2">
+        <form method="post" action="{{ url_for('investigate') }}">
+            <button class="btn btn-primary btn-lg">
+                ＋ Start New Investigation
+            </button>
+        </form>
+
+        <a href="{{ url_for('compare_cases') }}"
+           class="btn btn-outline-primary btn-lg">
+            ⇄ Compare Cases
+        </a>
+    </div>
+</div>
+
+<!-- Statistics -->
+<div class="row g-3 mb-4">
+
+    <div class="col-md-3">
+        <div class="metric-card">
+            <div class="metric-label">Total Cases</div>
+            <div class="metric-value">{{ cases|length }}</div>
+            <div class="metric-note">Saved investigations</div>
+        </div>
+    </div>
+
+    <div class="col-md-3">
+        <div class="metric-card">
+            <div class="metric-label">Collection Mode</div>
+            <div class="metric-value fs-3">READ-ONLY</div>
+            <div class="metric-note">Non-invasive collection</div>
+        </div>
+    </div>
+
+    <div class="col-md-3">
+        <div class="metric-card">
+            <div class="metric-label">Analysis Engine</div>
+            <div class="metric-value fs-3">ACTIVE</div>
+            <div class="metric-note">Explainable findings</div>
+        </div>
+    </div>
+
+    <div class="col-md-3">
+        <div class="metric-card">
+            <div class="metric-label">System Status</div>
+            <div class="metric-value fs-3 text-success">ONLINE</div>
+            <div class="metric-note">Local investigation server</div>
+        </div>
+    </div>
+
+</div>
+
+
+
+<!-- Cross-case analytics -->
+<div class="panel mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div>
+            <div class="eyebrow">CROSS-CASE OVERVIEW</div>
+            <h2 class="section-title mb-1">Findings & Integrity Analytics</h2>
+            <p class="text-secondary small mb-0">Aggregated from saved cases. Severity is review priority, not proof of compromise.</p>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            <a class="btn btn-outline-primary btn-sm" href="{{ url_for('export_findings_csv') }}">Export Findings CSV</a>
+            <a class="btn btn-outline-primary btn-sm" href="{{ url_for('export_all_json') }}">Export Cases JSON</a>
+            <a class="btn btn-outline-light btn-sm" href="{{ url_for('verification_history') }}">Verification History</a>
+        </div>
+    </div>
+    <div class="row g-3">
+        <div class="col-6 col-lg-2"><div class="metric-card"><div class="metric-label">Total Findings</div><div class="metric-value">{{ analytics.total_findings }}</div></div></div>
+        <div class="col-6 col-lg-2"><div class="metric-card severity-high"><div class="metric-label">High</div><div class="metric-value">{{ analytics.high }}</div></div></div>
+        <div class="col-6 col-lg-2"><div class="metric-card severity-medium"><div class="metric-label">Medium</div><div class="metric-value">{{ analytics.medium }}</div></div></div>
+        <div class="col-6 col-lg-2"><div class="metric-card severity-low"><div class="metric-label">Low</div><div class="metric-value">{{ analytics.low }}</div></div></div>
+        <div class="col-6 col-lg-2"><div class="metric-card"><div class="metric-label">Verified Cases</div><div class="metric-value text-success">{{ analytics.verified }}</div></div></div>
+        <div class="col-6 col-lg-2"><div class="metric-card"><div class="metric-label">Failed / Unavailable</div><div class="metric-value text-warning">{{ analytics.failed }}</div></div></div>
+    </div>
+    <div class="mt-3">
+        <div class="d-flex justify-content-between small text-secondary mb-1"><span>Finding severity distribution</span><span>{{ analytics.total_findings }} total</span></div>
+        {% set denominator = analytics.high + analytics.medium + analytics.low + analytics.informational + analytics.review %}
+        <div class="severity-bar" role="img" aria-label="Severity distribution">
+            <span class="bar-high" style="width: {{ (analytics.high / denominator * 100) if denominator else 0 }}%"></span>
+            <span class="bar-medium" style="width: {{ (analytics.medium / denominator * 100) if denominator else 0 }}%"></span>
+            <span class="bar-low" style="width: {{ (analytics.low / denominator * 100) if denominator else 0 }}%"></span>
+            <span class="bar-info" style="width: {{ (analytics.informational / denominator * 100) if denominator else 0 }}%"></span>
+            <span class="bar-review" style="width: {{ (analytics.review / denominator * 100) if denominator else 0 }}%"></span>
+        </div>
+        <div class="d-flex flex-wrap gap-3 small text-secondary mt-2">
+            <span>● High {{ analytics.high }}</span><span>● Medium {{ analytics.medium }}</span>
+            <span>● Low {{ analytics.low }}</span><span>● Informational {{ analytics.informational }}</span>
+            <span>● Legacy Review {{ analytics.review }}</span>
+        </div>
+    </div>
+</div>
+\n<!-- Investigation Cases -->
+<div class="panel">
+
+    <!-- Section Header -->
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+        <div>
+            <h2 class="section-title mb-1">Recent Investigation Cases</h2>
+            <p class="text-secondary small mb-0">
+                Search, filter, sort and review saved endpoint investigations.
+            </p>
+        </div>
+
+        <span class="badge text-bg-secondary">
+            {{ cases|length }} Saved
+        </span>
+    </div>
+
+    {% if cases %}
+
+    <!-- Search, Filter and Sorting -->
+    <div class="row g-3 mb-3">
+
+        <div class="col-md-5">
+            <input
+                type="text"
+                id="caseSearch"
+                class="form-control"
+                placeholder="Search by Case ID or Hostname..."
+                oninput="filterCases()"
+            >
+        </div>
+
+        <div class="col-md-3">
+            <select
+                id="findingFilter"
+                class="form-select"
+                onchange="filterCases()"
+            >
+                <option value="all">All Findings</option>
+                <option value="zero">No Findings</option>
+                <option value="has">Has Findings</option>
+            </select>
+        </div>
+
+        <div class="col-md-4">
+            <select
+                id="caseSort"
+                class="form-select"
+                onchange="filterCases()"
+            >
+                <option value="newest">Newest First</option>
+                <option value="oldest">Oldest First</option>
+                <option value="high">Most Indicators</option>
+                <option value="low">Least Indicators</option>
+                <option value="az">Case ID A-Z</option>
+            </select>
+        </div>
+
+    </div>
+
+    <!-- Cases Table -->
+    <div class="table-responsive">
+        <table class="table table-hover align-middle" id="caseTable">
+
+            <thead>
+                <tr>
+                    <th>Case ID</th>
+                    <th>Endpoint</th>
+                    <th>Collected (UTC)</th>
+                    <th>Indicators</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+
+            <tbody>
+
+                {% for c in cases %}
+                <tr
+                    class="case-row"
+                    data-search="{{ (c.case_id ~ ' ' ~ c.hostname)|lower }}"
+                    data-findings="{{ c.finding_count }}"
+                    data-collected="{{ c.collected_at_utc }}"
+                    data-case-id="{{ c.case_id }}"
+                >
+
+                    <td class="font-monospace small">
+                        {{ c.case_id }}
+                    </td>
+
+                    <td>
+                        <strong>{{ c.hostname }}</strong>
+                    </td>
+
+                    <td class="small">
+                        {{ c.collected_at_utc }}
+                    </td>
+
+                    <td>
+                        {% if c.finding_count > 0 %}
+                            <span class="badge text-bg-warning">
+                                {{ c.finding_count }} Review
+                            </span>
+                        {% else %}
+                            <span class="badge text-bg-success">
+                                0 Findings
+                            </span>
+                        {% endif %}
+                    </td>
+
+                    <td>
+                        <a
+                            class="btn btn-sm btn-outline-primary"
+                            href="{{ url_for('case_detail', case_id=c.case_id) }}"
+                        >
+                            Open Case →
+                        </a>
+                    </td>
+
+                </tr>
+                {% endfor %}
+
+                <tr id="noResults" style="display:none;">
+                    <td colspan="5" class="text-center text-secondary py-4">
+                        No matching investigation cases found.
+                    </td>
+                </tr>
+
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Pagination -->
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mt-3">
+
+        <span id="pageInfo" class="text-secondary small"></span>
+
+        <div class="d-flex gap-2">
+
+            <button
+                class="btn btn-outline-primary btn-sm"
+                id="prevPage"
+                type="button"
+                onclick="changePage(-1)"
+            >
+                ← Previous
+            </button>
+
+            <button
+                class="btn btn-outline-primary btn-sm"
+                id="nextPage"
+                type="button"
+                onclick="changePage(1)"
+            >
+                Next →
+            </button>
+
+        </div>
+    </div>
+
+    {% else %}
+
+    <!-- Empty State -->
+    <div class="empty-state">
+        <div class="empty-icon">⌕</div>
+
+        <h3>No investigations yet</h3>
+
+        <p class="text-secondary">
+            Start an investigation to collect endpoint inventory,
+            process metadata, network connections and available Windows events.
+        </p>
+    </div>
+
+    {% endif %}
+
+</div>
+
+<!-- Forensic Notice -->
+<div class="alert alert-warning mt-4 mb-0">
+    <b>Forensic caution:</b>
+    This is an educational investigation aid, not a certified forensic acquisition tool.
+    Run only on systems you own or are authorized to examine.
+</div>
+
+<!-- Search, Sorting and Pagination JavaScript -->
+<script>
+let currentPage = 1;
+const pageSize = 10;
+let filteredRows = [];
+
+function filterCases() {
+
+    const searchInput = document.getElementById("caseSearch");
+    const findingInput = document.getElementById("findingFilter");
+    const sortInput = document.getElementById("caseSort");
+
+    if (!searchInput || !findingInput || !sortInput) {
+        return;
+    }
+
+    const searchValue = searchInput.value.toLowerCase().trim();
+    const findingValue = findingInput.value;
+    const sortValue = sortInput.value;
+
+    const rows = Array.from(
+        document.querySelectorAll(".case-row")
+    );
+
+    // Search and Filter
+    filteredRows = rows.filter(row => {
+
+        const searchText = row.dataset.search || "";
+        const findings = Number(row.dataset.findings || 0);
+
+        const matchesSearch = searchText.includes(searchValue);
+
+        let matchesFinding = true;
+
+        if (findingValue === "zero") {
+            matchesFinding = findings === 0;
+        }
+
+        if (findingValue === "has") {
+            matchesFinding = findings > 0;
+        }
+
+        return matchesSearch && matchesFinding;
+    });
+
+    // Sorting
+    filteredRows.sort((a, b) => {
+
+        const findingsA = Number(a.dataset.findings || 0);
+        const findingsB = Number(b.dataset.findings || 0);
+
+        const dateA = a.dataset.collected || "";
+        const dateB = b.dataset.collected || "";
+
+        const idA = a.dataset.caseId || "";
+        const idB = b.dataset.caseId || "";
+
+        switch (sortValue) {
+
+            case "newest":
+                return dateB.localeCompare(dateA);
+
+            case "oldest":
+                return dateA.localeCompare(dateB);
+
+            case "high":
+                return findingsB - findingsA;
+
+            case "low":
+                return findingsA - findingsB;
+
+            case "az":
+                return idA.localeCompare(idB);
+
+            default:
+                return 0;
+        }
+    });
+
+    currentPage = 1;
+    renderPage();
+}
+
+
+// Display Current Page
+function renderPage() {
+
+    const tbody = document.querySelector("#caseTable tbody");
+    const noResults = document.getElementById("noResults");
+
+    if (!tbody) {
+        return;
+    }
+
+    const totalPages = Math.ceil(filteredRows.length / pageSize);
+
+    const start = (currentPage - 1) * pageSize;
+    const end = start + pageSize;
+
+    // Hide all rows
+    document.querySelectorAll(".case-row").forEach(row => {
+        row.style.display = "none";
+    });
+
+    // Get current page rows
+    const pageRows = filteredRows.slice(start, end);
+
+    // Show selected rows in sorted order
+    pageRows.forEach(row => {
+        row.style.display = "";
+        tbody.insertBefore(row, noResults);
+    });
+
+    // No Results Message
+    if (noResults) {
+        noResults.style.display =
+            filteredRows.length === 0 ? "" : "none";
+    }
+
+    // Page Information
+    const pageInfo = document.getElementById("pageInfo");
+
+    if (pageInfo) {
+
+        if (filteredRows.length === 0) {
+            pageInfo.textContent = "No cases found";
+        } else {
+            pageInfo.textContent =
+                `Showing ${start + 1}-${Math.min(end, filteredRows.length)} of ${filteredRows.length} cases`;
+        }
+    }
+
+    // Pagination Buttons
+    const prevButton = document.getElementById("prevPage");
+    const nextButton = document.getElementById("nextPage");
+
+    if (prevButton && nextButton) {
+        prevButton.disabled = currentPage <= 1;
+        nextButton.disabled = currentPage >= totalPages;
+    }
+}
+
+
+// Change Page
+function changePage(direction) {
+
+    const totalPages = Math.ceil(filteredRows.length / pageSize);
+
+    currentPage += direction;
+
+    if (currentPage < 1) {
+        currentPage = 1;
+    }
+
+    if (currentPage > totalPages) {
+        currentPage = totalPages;
+    }
+
+    renderPage();
+}
+
+
+// Initial Load
+filterCases();
+
+</script>
+
+{% endblock %}

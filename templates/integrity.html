@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+
+{% block title %}Evidence Integrity | WEIS{% endblock %}
+
+{% block content %}
+
+<div class="mb-4">
+    <a href="{{ url_for('case_detail', case_id=case.case_id) }}"
+       class="text-decoration-none">
+        ← Back to Case
+    </a>
+
+    <div class="eyebrow mt-3">DIGITAL FORENSICS / INTEGRITY</div>
+
+    <h1 class="page-title">Evidence Integrity Verification</h1>
+
+    <p class="text-secondary">
+        SHA-256 verification for investigation evidence.
+    </p>
+</div>
+
+<div class="panel">
+
+    {% if verified %}
+
+    <div class="alert alert-success">
+        <h3>✓ INTEGRITY VERIFIED</h3>
+        Evidence hash matches the saved SHA-256 hash.
+    </div>
+
+    {% else %}
+
+    <div class="alert alert-danger">
+        <h3>⚠ INTEGRITY FAILED</h3>
+        Evidence hash does not match the saved SHA-256 hash,
+        or integrity metadata is unavailable.
+    </div>
+
+    {% endif %}
+
+    <h5 class="mt-4">Investigation Details</h5>
+
+    <table class="table table-bordered mt-3">
+        <tr>
+            <th>Case ID</th>
+            <td>{{ case.case_id }}</td>
+        </tr>
+
+        <tr>
+            <th>Hostname</th>
+            <td>{{ case.system.get('hostname', 'Unknown') }}</td>
+        </tr>
+
+        <tr>
+            <th>Hash Algorithm</th>
+            <td>{{ integrity.get('algorithm', 'Unknown') }}</td>
+        </tr>
+
+        <tr>
+            <th>Verification Status</th>
+            <td>
+                {% if verified %}
+                    <span class="badge text-bg-success">VERIFIED</span>
+                {% else %}
+                    <span class="badge text-bg-danger">FAILED</span>
+                {% endif %}
+            </td>
+        </tr>
+
+        <tr>
+            <th>Hash Generated At</th>
+            <td>{{ integrity.get('hashed_at_utc', 'Unavailable') }}</td>
+        </tr>
+    </table>
+
+    <h5 class="mt-4">Original SHA-256 Hash</h5>
+
+    <div class="p-3 rounded bg-dark text-light text-break">
+        {{ integrity.get('sha256', 'Unavailable') }}
+    </div>
+
+    <h5 class="mt-4">Calculated SHA-256 Hash</h5>
+
+    <div class="p-3 rounded bg-dark text-light text-break">
+        {{ integrity.get('calculated_sha256', 'Unavailable') }}
+    </div>
+
+    <div class="alert alert-info mt-4 mb-0">
+        <strong>Forensic Note:</strong>
+        A matching SHA-256 hash supports the integrity of the
+        saved evidence payload. It does not independently prove
+        the authenticity of the original collection.
+    </div>
+
+</div>
+
+{% endblock %}
