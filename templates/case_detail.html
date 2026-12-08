@@ -1,4 +1,4 @@
-{% extends "base.html" %}
+﻿{% extends "base.html" %}
 {% block title %}Case {{ case.case_id }} | WEIS{% endblock %}
 
 {% block content %}
@@ -7,11 +7,11 @@
 
 <a href="{{ url_for('verify_integrity', case_id=case.case_id) }}"
    class="btn btn-outline-success">
-    ✓ Verify Evidence Integrity
+    âœ“ Verify Evidence Integrity
 </a>
 
     <div>
-        <a href="/" class="small text-decoration-none">← Dashboard</a>
+        <a href="/" class="small text-decoration-none">â† Dashboard</a>
         <div class="eyebrow mt-3">INVESTIGATION CASE</div>
         <h1 class="page-title">{{ case.case_id }}</h1>
         <p class="text-secondary">Collected {{ case.collected_at_utc }}</p>
@@ -132,9 +132,9 @@
         <section class="panel">
             <h2 class="section-title">Collected Windows events</h2>
 
-            {% if case.windows_events['error'] %}
+            {% if case.windows_events is mapping and case.windows_events.get('error') %}
             <p class="text-warning">
-                {{ case.windows_events['error'] }}
+                {{ case.windows_events.get('error', '') }}
             </p>
             {% endif %}
 
@@ -152,7 +152,7 @@
                     </thead>
 
                     <tbody>
-                        {% for e in case.windows_events['items'][:30] %}
+                        {% for e in (case.windows_events.get('items', []) if case.windows_events is mapping else case.windows_events or [])[:30] %}
                         <tr>
                             <td class="small">{{ e.time_created }}</td>
                             <td>{{ e.log_name }}</td>
@@ -178,3 +178,4 @@
 </div>
 
 {% endblock %}
+
