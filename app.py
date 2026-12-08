@@ -1,4 +1,6 @@
-
+import os
+import secrets
+from flask import Response
 from flask import (
     Flask, render_template, redirect, url_for, flash,
     abort, send_file, request
@@ -22,7 +24,30 @@ from investigation.report_generator import generate_pdf_report
 app = Flask(__name__)
 app.config.from_object(Config)
 
+@app.before_request
+def require_admin_auth():
 
+    if request.endpoint == "health":
+        return None
+
+    username = os.environ.get("WEIS_ADMIN_USER")
+    password = os.environ.get("WEIS_ADMIN_PASSWORD")
+
+    if not username or not password:
+        return Response("Admin authentication not configured", 503)
+
+    auth = request.authorization
+
+    if (
+        not auth
+        or not secrets.compare_digest(auth.username or "", username)
+        or not secrets.compare_digest(auth.password or "", password)
+    ):
+        return Response(
+            "Authentication required",
+            401,
+            {"WWW-Authenticate": 'Basic realm="WEIS Admin"'}
+        )
 # --------------------------------------------------
 # TEMPLATE FILTER
 # --------------------------------------------------
